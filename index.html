@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Konfigurator zabudowy Soprano</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Display:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css?v=motion-2d">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./js/vendor/three.module.js"
+      }
+    }
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="brand-block">
+      <p class="brand-kicker">Lissy</p>
+      <p class="brand">Konfigurator Soprano</p>
+    </div>
+    <p class="status" id="status">Wczytywanie modelu 3D</p>
+  </header>
+
+  <main class="layout">
+    <section class="preview" aria-label="Podgląd zabudowy">
+      <div class="toolbar">
+        <div class="view-switch" role="tablist" aria-label="Wybór widoku">
+          <button type="button" id="show3d" class="on" role="tab" aria-selected="true">Widok 3D</button>
+          <button type="button" id="show2d" role="tab" aria-selected="false">Widok 2D</button>
+        </div>
+        <div class="motion-switch" id="motionSwitch" aria-label="Otwieranie frontów">
+          <button type="button" id="openDoors">Otwórz drzwi</button>
+          <button type="button" id="openDrawers">Wysuń szuflady</button>
+          <button type="button" id="closeMotion">Zamknij</button>
+        </div>
+      </div>
+      <div class="views">
+        <div class="stage" id="stage3d">
+          <canvas id="view3d" aria-label="Bryła 3D zabudowy Soprano"></canvas>
+          <div id="measureLabel" class="measure-label" hidden></div>
+        </div>
+        <div class="stage stage-2d" id="stage2d" hidden>
+          <p class="view-label">Rzut z przodu</p>
+          <canvas id="view2d" aria-label="Rzut 2D zabudowy Soprano z przodu"></canvas>
+        </div>
+      </div>
+      <p class="caption" id="caption">Zabudowa 220 × 240 cm</p>
+      <p class="note" id="note">Obróć model myszą i przybliż kółkiem. Drzwi i szuflady otworzysz przyciskiem albo kliknięciem frontu.</p>
+    </section>
+
+    <aside class="panel" aria-label="Ustawienia">
+      <h1>Ustawienia</h1>
+      <p class="lead">Zmień wymiary i kolor zabudowy.</p>
+
+      <div class="size-panel" aria-label="Wymiary zabudowy">
+        <div class="size-line">
+          <span>SZEROKOŚĆ</span>
+          <input id="widthRange" type="range" min="180" max="290" step="1" value="220">
+          <span class="size-range" id="widthRangeText">180-290 cm</span>
+          <input id="width" type="text" inputmode="decimal" autocomplete="off" value="220">
+        </div>
+        <div class="size-line">
+          <span>WYSOKOŚĆ</span>
+          <input id="heightRange" type="range" min="220" max="260" step="1" value="240">
+          <span class="size-range" id="heightRangeText">220-260 cm</span>
+          <input id="height" type="text" inputmode="decimal" autocomplete="off" value="240">
+        </div>
+        <div class="size-line">
+          <span>GŁĘBOKOŚĆ</span>
+          <input id="depthRange" type="range" min="35" max="42" step="1" value="39">
+          <span class="size-range" id="depthRangeText">35-42 cm</span>
+          <input id="depth" type="text" inputmode="decimal" autocomplete="off" value="39">
+        </div>
+      </div>
+
+      <div class="color-block">
+        <p class="color-label">Kolor korpusu</p>
+        <input type="hidden" id="colorCorpus">
+        <div class="color-tiles" id="tilesCorpus"></div>
+      </div>
+      <div class="color-block">
+        <p class="color-label">Kolor frontów</p>
+        <input type="hidden" id="colorFronts">
+        <div class="color-tiles" id="tilesFronts"></div>
+      </div>
+      <div class="color-block">
+        <p class="color-label">Kolor tyłu</p>
+        <input type="hidden" id="colorBack">
+        <div class="color-tiles" id="tilesBack"></div>
+      </div>
+      <div class="color-block">
+        <p class="color-label">Uchwyt</p>
+        <input type="hidden" id="handleChoice" value="">
+        <div class="color-tiles handle-tiles" id="tilesHandles"></div>
+      </div>
+
+      <button type="button" id="reset">Przywróć ustawienia</button>
+    </aside>
+  </main>
+
+  <script type="module" src="js/app.js?v=motion-2d"></script>
+</body>
+</html>

@@ -1,0 +1,50 @@
+{
+  "zrodlo": "konfigurator",
+  "uwaga": "Domyślna powłoka płyt to L_BUK_B_04 z renderem H1698. Wybór koloru w konfiguratorze nadpisuje tę powłokę.",
+  "domyslny": "dab",
+  "kolory": [
+    {
+      "id": "bialy",
+      "nazwa": "Biały",
+      "typ": "solid",
+      "plik": "textures/bialy.png",
+      "wartosc": "#ece8e1"
+    },
+    {
+      "id": "antracyt",
+      "nazwa": "Antracyt",
+      "typ": "solid",
+      "plik": "textures/antracyt.png",
+      "wartosc": "#3d4248"
+    },
+    {
+      "id": "dab",
+      "nazwa": "Dąb",
+      "kod": "D12",
+      "typ": "wood",
+      "plik": "dane1/SOPRANO_Zabudowa_220x240/textures/H1698.jpg",
+      "powtarzanie": {
+        "x": 800,
+        "y": 560,
+        "jednostka": "mm"
+      }
+    },
+    {
+      "id": "buk",
+      "nazwa": "Buk",
+      "typ": "wood",
+      "plik": "dane1/SOPRANO_Zabudowa_220x240/textures/W_BEECH1.jpg",
+      "powtarzanie": {
+        "x": 800,
+        "y": 560,
+        "jednostka": "mm"
+      }
+    },
+    {
+      "id": "gold",
+      "nazwa": "Złoty",
+      "typ": "solid",
+      "wartosc": "#ffd600"
+    }
+  ]
+}

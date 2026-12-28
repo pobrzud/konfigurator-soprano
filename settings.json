@@ -1,0 +1,20 @@
+{
+  "Szerokość zabudowy": {
+    "domyślna": "z modelu",
+    "od": 180,
+    "do": 290,
+    "aktualna": 220
+  },
+  "Wysokość zabudowy": {
+    "domyślna": 240,
+    "od": 220,
+    "do": 260,
+    "aktualna": 240
+  },
+  "Głębokość zabudowy": {
+    "domyślna": 39,
+    "od": 350,
+    "do": 420,
+    "aktualna": 39
+  }
+}

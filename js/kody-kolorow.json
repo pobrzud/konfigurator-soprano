@@ -1,0 +1,57 @@
+{
+  "uwaga": "Stałe mapowanie kodów kolorów konfiguratora. Nie nadpisywać przy kolejnych zmianach.",
+  "zrodloL27": "Biały kremowy z projektu: textures/bialy.png i kafelek Biały, RGB 236 232 225, hex #ece8e1.",
+  "kody": {
+    "L28": {
+      "id": "l28",
+      "nazwa": "L28",
+      "opis": "czarny",
+      "kod": "L28",
+      "typ": "solid",
+      "wartosc": "#333333",
+      "ustawienia": "korpus",
+      "informacyjny": true
+    },
+    "L29": {
+      "id": "grafit",
+      "nazwa": "L29",
+      "opis": "grafitowy",
+      "kod": "L29",
+      "typ": "solid",
+      "wartosc": "#444444",
+      "ustawienia": "front"
+    },
+    "L27": {
+      "id": "l27",
+      "nazwa": "L27",
+      "opis": "kremowy biały",
+      "kod": "L27",
+      "typ": "solid",
+      "wartosc": "#ece8e1",
+      "ustawienia": "front"
+    },
+    "D12": {
+      "id": "dab",
+      "nazwa": "D12",
+      "opis": "dąb",
+      "kod": "D12",
+      "poprzedniKod": "H1698",
+      "typ": "wood",
+      "plik": "dane1/SOPRANO_Zabudowa_220x240/textures/H1698.jpg",
+      "ustawienia": "tyl"
+    },
+    "D00": {
+      "id": "h1319",
+      "nazwa": "D00",
+      "opis": "dąb tyłu",
+      "kod": "D00",
+      "poprzedniKod": "H1319",
+      "typ": "wood",
+      "plik": "dane1/SOPRANO_Zabudowa_220x240/textures/H1319.jpg",
+      "ustawienia": "tyl"
+    }
+  },
+  "fronty": ["L29", "L27"],
+  "korpus": ["L28"],
+  "tyl": ["D00", "D12"]
+}
