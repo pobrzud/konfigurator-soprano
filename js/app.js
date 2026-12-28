@@ -2217,7 +2217,7 @@ function animate() {
 
 function initScene() {
   scene = new THREE.Scene();
-  scene.background = new THREE.Color("#f3eee6");
+  scene.background = new THREE.Color("#f7f7f7");
 
   camera = new THREE.PerspectiveCamera(40, 1, 10, 20000);
   camera.layers.enable(1);
@@ -2230,15 +2230,15 @@ function initScene() {
   controls.dampingFactor = 0.08;
   controls.enablePan = true;
 
-  scene.add(new THREE.AmbientLight("#ffffff", 0.12));
-  const key = new THREE.DirectionalLight("#ffffff", 0.38);
+  scene.add(new THREE.AmbientLight("#ffffff", 0.48));
+  const key = new THREE.DirectionalLight("#ffffff", 1.28);
   key.position.set(1800, 3200, 2200);
   key.castShadow = true;
   scene.add(key);
-  const fill = new THREE.DirectionalLight("#fff4e4", 0.14);
+  const fill = new THREE.DirectionalLight("#fff4e4", 0.50);
   fill.position.set(-1600, 1400, -800);
   scene.add(fill);
-  const front = new THREE.DirectionalLight("#ffffff", 0.72);
+  const front = new THREE.DirectionalLight("#ffffff", 3.15);
   front.position.set(0, 1600, 3000);
   front.target.position.set(0, 400, 0);
   scene.add(front);

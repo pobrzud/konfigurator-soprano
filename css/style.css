@@ -1,5 +1,5 @@
 :root {
-  --bg: #ffffff;
+  --bg: #f7f7f7;
   --ink: #333333;
   --muted: #4f4f4f;
   --panel: #ffffff;
@@ -186,7 +186,7 @@ body {
   height: min(72vh, 720px);
   position: relative;
   overflow: hidden;
-  background: #f3f3f3;
+  background: #f7f7f7;
   border: 1px solid var(--line);
 }
 
