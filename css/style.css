@@ -120,6 +120,37 @@ body {
   display: none;
 }
 
+#ledToggle {
+  width: auto;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--dark);
+  background: #fff;
+  color: var(--dark);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+#ledToggle.on {
+  background: var(--dark);
+  color: #fff;
+}
+
+.led-swatch {
+  display: block;
+  height: 46px;
+}
+
+.led-on {
+  background: linear-gradient(#fff4d2, #e2b15a);
+}
+
+.led-off {
+  background: #f3f3f3;
+}
+
 .view-switch button,
 .motion-switch button {
   width: auto;

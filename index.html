@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Red+Hat+Display:wght@500;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/style.css?v=motion-2d">
+  <link rel="stylesheet" href="css/style.css?v=zab-led">
   <script type="importmap">
     {
       "imports": {
@@ -37,6 +37,7 @@
           <button type="button" id="openDrawers">Wysuń szuflady</button>
           <button type="button" id="closeMotion">Zamknij</button>
         </div>
+        <button type="button" id="ledToggle" class="on" aria-pressed="true">LED</button>
       </div>
       <div class="views">
         <div class="stage" id="stage3d">
@@ -97,11 +98,24 @@
         <input type="hidden" id="handleChoice" value="">
         <div class="color-tiles handle-tiles" id="tilesHandles"></div>
       </div>
+      <div class="color-block">
+        <p class="color-label">Oświetlenie</p>
+        <div class="color-tiles" id="tilesLed">
+          <button type="button" class="color-tile led-tile on" data-led="on">
+            <span class="led-swatch led-on"></span>
+            <span class="color-code">LED</span>
+          </button>
+          <button type="button" class="color-tile led-tile" data-led="off">
+            <span class="led-swatch led-off"></span>
+            <span class="color-code">bez LED</span>
+          </button>
+        </div>
+      </div>
 
       <button type="button" id="reset">Przywróć ustawienia</button>
     </aside>
   </main>
 
-  <script type="module" src="js/app.js?v=motion-2d"></script>
+  <script type="module" src="js/app.js?v=json-ok"></script>
 </body>
 </html>

@@ -47,7 +47,15 @@ const els = {
   openDrawers: document.getElementById("openDrawers"),
   closeMotion: document.getElementById("closeMotion"),
   motionSwitch: document.getElementById("motionSwitch"),
+  ledToggle: document.getElementById("ledToggle"),
+  tilesLed: document.getElementById("tilesLed"),
 };
+
+let ledEnabled = true;
+const WIDTH_BASE_MM = 2200;
+const WIDTH_LEFT_END = 438;
+const WIDTH_RIGHT_START = 1762;
+const WIDTH_MIDDLE = 1324;
 
 let viewMode = "3d";
 
@@ -61,6 +69,9 @@ let colorCodes = {
 };
 let model = null;
 let handleCatalog = {};
+let bodyMeshesReady = false;
+let handleCatalogReady = false;
+const handleGeometryCache = new Map();
 const FULL_HANDLE_FRONTS = ["SOPRANO_1241", "SOPRANO_1202", "SOPRANO_1203", "SOPRANO_1204", "SOPRANO_1209", "SOPRANO_1214"];
 const FRAME_HANDLE_FRONTS = ["SOPRANO_1242", "SOPRANO_1231"];
 let furniture = null;
@@ -499,6 +510,29 @@ function addPanelEdges(mesh) {
   edges.dispose();
 }
 
+function cachedHandleGeometry(key, data) {
+  if (handleGeometryCache.has(key)) return handleGeometryCache.get(key);
+  const geometry = meshFromSat(data, null);
+  handleGeometryCache.set(key, geometry);
+  return geometry;
+}
+
+function makeCachedHandleLod(geometry, materialForMesh) {
+  const group = new THREE.Group();
+  const full = new THREE.Mesh(geometry, materialForMesh);
+  const lod = new THREE.Mesh(geometry, materialForMesh);
+  full.castShadow = true;
+  full.receiveShadow = true;
+  lod.castShadow = true;
+  lod.receiveShadow = true;
+  lod.visible = false;
+  full.userData.lod = "full";
+  lod.userData.lod = "far";
+  group.add(full, lod);
+  group.userData.lodPair = true;
+  return group;
+}
+
 function makeLodGroup(fullData, lodData, materialForMesh, part) {
   const group = new THREE.Group();
   const full = new THREE.Mesh(meshFromSat(fullData, part), materialForMesh);
@@ -628,10 +662,11 @@ function makeHandle(handle) {
     });
     handle.siatka.ciala.forEach((body, index) => {
       const slice = sliceHandleBody(handle.siatka, body);
-      group.add(makeLodGroup(slice, slice, index === 0 ? black : metal, null));
+      group.add(makeCachedHandleLod(cachedHandleGeometry(code + ":" + index, slice), index === 0 ? black : metal));
     });
   } else if (handle.siatka && handle.siatka.indeksy && handle.siatka.indeksy.length) {
-    group.add(makeLodGroup(handle.siatkaLod || handle.siatka, handle.siatkaLod || handle.siatka, metal, null));
+    const meshData = handle.siatkaLod || handle.siatka;
+    group.add(makeCachedHandleLod(cachedHandleGeometry(code, meshData), metal));
   } else {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(50, 16, 5), metal);
     mesh.position.set(16, 0, 2.5);
@@ -731,9 +766,13 @@ function fillHandleTiles() {
     tile.appendChild(preview);
     tile.addEventListener("click", () => {
       if (viewMode === "2d") return;
-      els.handleChoice.value = code;
-      paintHandleTiles();
-      rebuildFurniture();
+      ensureHandleCatalog().then(() => {
+        els.handleChoice.value = code;
+        paintHandleTiles();
+        rebuildFurniture();
+      }).catch((error) => {
+        els.status.textContent = error.message;
+      });
     });
     els.tilesHandles.appendChild(tile);
   });
@@ -780,6 +819,8 @@ function buildFurniture(data) {
   articleRoot = article;
   setupMotion();
   addLedLighting(article);
+  rememberWidthLayout();
+  applyLedVisibility();
 
   stand = new THREE.Group();
   stand.rotation.x = -Math.PI / 2;
@@ -1185,7 +1226,7 @@ function drawView2d() {
   ctx.fillStyle = "#fffdf8";
   ctx.fillRect(0, 0, canvasWidth, height);
 
-  const widthScale = clamp(els.width.value, 100, 300, defaults.width) / model.bazaCm.szerokosc;
+  const widthMm = clamp(els.width.value, limits.width.od, limits.width.do, defaults.width) * 10;
   const heightScale = clamp(els.height.value, 100, 280, defaults.height) / model.bazaCm.wysokosc;
   const rects = [];
   model.czesci.forEach((part) => {
@@ -1197,8 +1238,8 @@ function drawView2d() {
     const box = partWorldBox(part);
     rects.push({
       part,
-      x0: box.min.x * widthScale,
-      x1: box.max.x * widthScale,
+      x0: mapWidthX(box.min.x, widthMm),
+      x1: mapWidthX(box.max.x, widthMm),
       z0: box.min.z * heightScale,
       z1: box.max.z * heightScale,
       role: roleOf(part),
@@ -1228,7 +1269,7 @@ function drawView2d() {
   const scale = Math.min((width - padLeft - padRight) / spanX, (height - padTop - padBottom) / spanZ);
   const originX = padLeft + (width - padLeft - padRight - spanX * scale) / 2;
   const originY = padTop + (height - padTop - padBottom - spanZ * scale) / 2;
-  view2dMap = { minX, maxX, minZ, maxZ, scale, originX, originY, widthScale, heightScale };
+  view2dMap = { minX, maxX, minZ, maxZ, scale, originX, originY, heightScale };
 
   view2dRects = [];
   rects.forEach((rect) => {
@@ -1250,7 +1291,7 @@ function drawView2d() {
   drawShelfGaps(ctx, rects);
   drawSideGaps(ctx, rects);
   drawOverallDims(ctx);
-  drawSideView(ctx, width, canvasWidth, height, widthScale, heightScale);
+  drawSideView(ctx, width, canvasWidth, height, heightScale);
   if (measurePoints) drawView2dMeasure(ctx);
 }
 
@@ -1497,7 +1538,7 @@ function drawOverallDims(ctx) {
   ctx.restore();
 }
 
-function drawSideView(ctx, left, right, height, widthScale, heightScale) {
+function drawSideView(ctx, left, right, height, heightScale) {
   const parts = [];
   model.czesci.forEach((part) => {
     if (part.pomin || roleOf(part) === "glass") return;
@@ -1634,11 +1675,11 @@ function formatCm(value) {
 
 function scaledArticleBox(part) {
   const box = partWorldBox(part);
-  const widthScale = clamp(els.width.value, 100, 300, defaults.width) / model.bazaCm.szerokosc;
+  const widthMm = clamp(els.width.value, limits.width.od, limits.width.do, defaults.width) * 10;
   const heightScale = clamp(els.height.value, 100, 280, defaults.height) / model.bazaCm.wysokosc;
   return {
-    min: new THREE.Vector3(box.min.x * widthScale, box.min.y, box.min.z * heightScale),
-    max: new THREE.Vector3(box.max.x * widthScale, box.max.y, box.max.z * heightScale),
+    min: new THREE.Vector3(mapWidthX(box.min.x, widthMm), box.min.y, box.min.z * heightScale),
+    max: new THREE.Vector3(mapWidthX(box.max.x, widthMm), box.max.y, box.max.z * heightScale),
   };
 }
 
@@ -1772,17 +1813,179 @@ function setViewMode(mode) {
   else resize();
 }
 
+function mapWidthX(x, widthMm) {
+  const delta = widthMm - WIDTH_BASE_MM;
+  if (x <= WIDTH_LEFT_END) return x;
+  if (x >= WIDTH_RIGHT_START) return x + delta;
+  const middle = WIDTH_MIDDLE + delta;
+  return WIDTH_LEFT_END + (x - WIDTH_LEFT_END) * (middle / WIDTH_MIDDLE);
+}
+
+function articleCoordX(object) {
+  const point = new THREE.Vector3();
+  object.getWorldPosition(point);
+  articleRoot.worldToLocal(point);
+  return point.x;
+}
+
+function setArticleX(object, nextX) {
+  const point = new THREE.Vector3();
+  object.getWorldPosition(point);
+  articleRoot.worldToLocal(point);
+  point.x = nextX;
+  articleRoot.localToWorld(point);
+  object.parent.worldToLocal(point);
+  object.position.copy(point);
+}
+
+function insideRigidHandle(node) {
+  let current = node;
+  while (current) {
+    if (current.userData && current.userData.kind === "handle") return true;
+    current = current.parent;
+  }
+  return false;
+}
+
+function hingeGroupOf(node) {
+  let current = node;
+  while (current) {
+    if (current.userData && current.userData.kind === "hinge") return current;
+    current = current.parent;
+  }
+  return null;
+}
+
+function rememberWidthLayout() {
+  if (!articleRoot) return;
+  articleRoot.updateMatrixWorld(true);
+  articleRoot.traverse((node) => {
+    if (
+      node.userData.kind === "handle"
+      || node.userData.kind === "led"
+      || node.userData.motionId
+      || node.isLight
+      || (node.parent && node.parent.isLight)
+    ) {
+      node.userData.widthArticleX = articleCoordX(node);
+    }
+    if (!node.isMesh || node.userData.kind === "edge" || node.userData.kind === "led") return;
+    const hinge = hingeGroupOf(node);
+    if (hinge) {
+      const hingeX = hinge.userData.hinge && hinge.userData.hinge.pozycja
+        ? hinge.userData.hinge.pozycja.x
+        : articleCoordX(hinge);
+      node.userData.widthBase = Float32Array.from(node.geometry.getAttribute("position").array);
+      node.userData.widthHingeX = hingeX;
+      return;
+    }
+    if (insideRigidHandle(node)) return;
+    node.userData.widthBase = Float32Array.from(node.geometry.getAttribute("position").array);
+  });
+}
+
+function applyWidthLayout(widthCm) {
+  if (!articleRoot) return;
+  const widthMm = widthCm * 10;
+  const saved = motions.map((motion) => ({ motion, current: motion.current, target: motion.target }));
+  motions.forEach((motion) => {
+    motion.current = 0;
+    motion.target = 0;
+    applyMotion(motion);
+  });
+  articleRoot.updateMatrixWorld(true);
+  articleRoot.traverse((node) => {
+    if (!node.isMesh || !node.userData.widthBase) return;
+    const position = node.geometry.getAttribute("position");
+    const base = node.userData.widthBase;
+    if (node.userData.widthHingeX != null) {
+      const shift = mapWidthX(node.userData.widthHingeX, widthMm) - node.userData.widthHingeX;
+      for (let i = 0; i < position.count; i += 1) position.setX(i, base[i * 3] + shift);
+      position.needsUpdate = true;
+      node.geometry.computeVertexNormals();
+      node.geometry.computeBoundingBox();
+      node.geometry.computeBoundingSphere();
+      return;
+    }
+    for (let i = 0; i < position.count; i += 1) position.setX(i, mapWidthX(base[i * 3], widthMm));
+    position.needsUpdate = true;
+    node.geometry.computeVertexNormals();
+    node.geometry.computeBoundingSphere();
+    const edges = node.children.filter((child) => child.userData.kind === "edge");
+    edges.forEach((edge) => {
+      node.remove(edge);
+      edge.geometry.dispose();
+    });
+    if (node.userData.part) addPanelEdges(node);
+  });
+  const movers = [];
+  articleRoot.traverse((node) => {
+    if (node.userData.widthArticleX != null) movers.push(node);
+  });
+  movers.forEach((node) => {
+    const mapped = mapWidthX(node.userData.widthArticleX, widthMm);
+    if (node.userData.motionId) {
+      const before = articleCoordX(node);
+      setArticleX(node, mapped);
+      const shift = mapped - before;
+      node.children.forEach((child) => {
+        child.position.x -= shift;
+      });
+      return;
+    }
+    if (node.userData.kind === "led" && node.geometry && node.geometry.parameters && node.geometry.parameters.width > 200) {
+      const span = node.geometry.parameters.width;
+      const left = mapWidthX(node.userData.widthArticleX - span / 2, widthMm);
+      const right = mapWidthX(node.userData.widthArticleX + span / 2, widthMm);
+      node.scale.x = (right - left) / span;
+      setArticleX(node, (left + right) / 2);
+      return;
+    }
+    setArticleX(node, mapped);
+  });
+  saved.forEach((item) => {
+    item.motion.current = item.current;
+    item.motion.target = item.target;
+    applyMotion(item.motion);
+  });
+}
+
+function setLedEnabled(on) {
+  ledEnabled = Boolean(on);
+  applyLedVisibility();
+}
+
+function applyLedVisibility() {
+  if (articleRoot) {
+    articleRoot.traverse((node) => {
+      if (node.userData.kind === "led" || node.isLight || (node.parent && node.parent.isLight)) {
+        node.visible = ledEnabled;
+      }
+    });
+  }
+  if (els.ledToggle) {
+    els.ledToggle.classList.toggle("on", ledEnabled);
+    els.ledToggle.setAttribute("aria-pressed", String(ledEnabled));
+    els.ledToggle.textContent = ledEnabled ? "LED" : "bez LED";
+  }
+  if (els.tilesLed) {
+    els.tilesLed.querySelectorAll(".color-tile").forEach((tile) => {
+      tile.classList.toggle("on", (tile.dataset.led === "on") === ledEnabled);
+    });
+  }
+}
+
 function applySize(shouldFrame) {
   if (!furniture || !model || !stand) return;
   const width = clamp(els.width.value, limits.width.od, limits.width.do, defaults.width);
   const height = clamp(els.height.value, limits.height.od, limits.height.do, defaults.height);
-  const scaleWidth = width / model.bazaCm.szerokosc;
   const scaleHeight = height / model.bazaCm.wysokosc;
   els.width.value = String(width);
   els.height.value = String(height);
   syncSliders(width, height);
-  furniture.scale.set(scaleWidth, 1, 1);
+  furniture.scale.set(1, 1, 1);
   stand.scale.set(1, 1, scaleHeight);
+  applyWidthLayout(width);
   placeFurniture();
   if (measurePicks.length === 2) showMeasure();
   else drawView2d();
@@ -1971,8 +2174,9 @@ function reset() {
   if (els.depth) els.depth.value = String(defaults.depth);
   if (els.depthRange) els.depthRange.value = String(defaults.depth);
   setColorValues(catalog.domyslny || defaults.color);
-  if (els.handleChoice) els.handleChoice.value = "";
+  if (els.handleChoice) els.handleChoice.value = "brak";
   paintHandleTiles();
+  ledEnabled = true;
   rebuildFurniture();
   els.status.textContent = "Przywrócono ustawienia";
 }
@@ -2018,7 +2222,7 @@ function initScene() {
   camera = new THREE.PerspectiveCamera(40, 1, 10, 20000);
   camera.layers.enable(1);
   renderer = new THREE.WebGLRenderer({ canvas: els.canvas, antialias: true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setPixelRatio(1);
   renderer.shadowMap.enabled = true;
 
   controls = new OrbitControls(camera, els.canvas);
@@ -2026,15 +2230,15 @@ function initScene() {
   controls.dampingFactor = 0.08;
   controls.enablePan = true;
 
-  scene.add(new THREE.AmbientLight("#ffffff", 0.32));
-  const key = new THREE.DirectionalLight("#ffffff", 1.05);
+  scene.add(new THREE.AmbientLight("#ffffff", 0.12));
+  const key = new THREE.DirectionalLight("#ffffff", 0.38);
   key.position.set(1800, 3200, 2200);
   key.castShadow = true;
   scene.add(key);
-  const fill = new THREE.DirectionalLight("#fff4e4", 0.35);
+  const fill = new THREE.DirectionalLight("#fff4e4", 0.14);
   fill.position.set(-1600, 1400, -800);
   scene.add(fill);
-  const front = new THREE.DirectionalLight("#ffffff", 2.8);
+  const front = new THREE.DirectionalLight("#ffffff", 0.72);
   front.position.set(0, 1600, 3000);
   front.target.position.set(0, 400, 0);
   scene.add(front);
@@ -2060,25 +2264,56 @@ function initScene() {
   animate();
 }
 
+async function readJson(url, label) {
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error("Nie udało się wczytać " + label);
+  const text = await response.text();
+  try {
+    return JSON.parse(text);
+  } catch (error) {
+    throw new Error("Uszkodzony plik " + label + ": " + error.message);
+  }
+}
+
+async function ensureHandleCatalog() {
+  if (handleCatalogReady) return handleCatalog;
+  handleCatalog = await readJson("js/uchwyty-wybor.json?v=u26-black-rod", "uchwytów");
+  handleCatalogReady = true;
+  return handleCatalog;
+}
+
+function attachMeshPayload(target, payload) {
+  if (!target || !payload) return;
+  if (payload.siatka) target.siatka = payload.siatka;
+  if (payload.siatkaLod) target.siatkaLod = payload.siatkaLod;
+}
+
+async function ensureBodyMeshes() {
+  if (bodyMeshesReady || !model) return;
+  const meshes = await readJson("js/model-siatki.json?v=siatki-ok", "geometrii bryły");
+  (model.czesci || []).forEach((part) => {
+    attachMeshPayload(part, (meshes.czesci || {})[String(part.kod || part.id)]);
+  });
+  (model.zawiasy || []).forEach((hinge) => {
+    attachMeshPayload(hinge, (meshes.zawiasy || {})[String(hinge.id || hinge.nazwa)]);
+  });
+  (model.uchwyty || []).forEach((handle) => {
+    attachMeshPayload(handle, (meshes.uchwyty || {})[String(handle.id || handle.drzwi || handle.nazwa)]);
+  });
+  bodyMeshesReady = true;
+}
+
 async function loadAll() {
-  const [colorsResponse, modelResponse, settingsResponse, codesResponse, handlesResponse] = await Promise.all([
-    fetch("js/kolory.json"),
-    fetch("js/model-3d.json"),
-    fetch("settings.json"),
-    fetch("js/kody-kolorow.json"),
-    fetch("js/uchwyty-wybor.json?v=u26-black-rod"),
+  const [catalogData, modelData, settingsData, codes] = await Promise.all([
+    readJson("js/kolory.json", "kolorów"),
+    readJson("js/model-3d.json?v=siatki-ok", "modelu 3D"),
+    readJson("settings.json", "ustawień mebla"),
+    readJson("js/kody-kolorow.json", "kodów kolorów"),
   ]);
-  if (!colorsResponse.ok) throw new Error("Nie udało się wczytać kolorów");
-  if (!modelResponse.ok) throw new Error("Nie udało się wczytać modelu 3D");
-  if (!settingsResponse.ok) throw new Error("Nie udało się wczytać ustawień mebla");
-  if (!codesResponse.ok) throw new Error("Nie udało się wczytać kodów kolorów");
-  if (!handlesResponse.ok) throw new Error("Nie udało się wczytać uchwytów");
-  catalog = await colorsResponse.json();
-  model = await modelResponse.json();
-  applyFurnitureSettings(await settingsResponse.json());
-  const codes = await codesResponse.json();
+  catalog = catalogData;
+  model = modelData;
+  applyFurnitureSettings(settingsData);
   if (codes && codes.kody) colorCodes = codes.kody;
-  handleCatalog = await handlesResponse.json();
   defaults.color = catalog.domyslny || defaults.color;
   if (!catalog.kolory.some((item) => item.id === "h1319")) {
     catalog.kolory.push({
@@ -2090,10 +2325,12 @@ async function loadAll() {
     });
   }
   fillColorSelect();
+  if (els.handleChoice) els.handleChoice.value = "brak";
   fillHandleTiles();
   setColorValues(defaults.color);
 
   initScene();
+  await ensureBodyMeshes();
   furniture = buildFurniture(model);
   furniture.traverse((node) => {
     if (node.isMesh) node.layers.enable(1);
@@ -2140,7 +2377,21 @@ colorSelects().forEach((select) => {
   });
 });
 els.reset.addEventListener("click", reset);
-els.show3d.addEventListener("click", () => setViewMode("3d"));
+els.show3d.addEventListener("click", () => {
+  ensureBodyMeshes().then(() => {
+    if (!furniture) {
+      furniture = buildFurniture(model);
+      furniture.traverse((node) => {
+        if (node.isMesh) node.layers.enable(1);
+      });
+      scene.add(furniture);
+    }
+    setViewMode("3d");
+    return renderPreview(false);
+  }).catch((error) => {
+    els.status.textContent = error.message;
+  });
+});
 els.show2d.addEventListener("click", () => setViewMode("2d"));
 if (els.openDoors) {
   els.openDoors.addEventListener("click", () => {
@@ -2161,6 +2412,14 @@ if (els.openDrawers) {
 if (els.closeMotion) {
   els.closeMotion.addEventListener("click", () => {
     runMotionAction(() => setMotionTargets(null, false));
+  });
+}
+if (els.ledToggle) {
+  els.ledToggle.addEventListener("click", () => setLedEnabled(!ledEnabled));
+}
+if (els.tilesLed) {
+  els.tilesLed.querySelectorAll(".color-tile").forEach((tile) => {
+    tile.addEventListener("click", () => setLedEnabled(tile.dataset.led === "on"));
   });
 }
 els.canvas.addEventListener("pointerdown", (event) => {
